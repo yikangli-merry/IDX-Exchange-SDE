@@ -5,27 +5,12 @@ import Pagination from "../components/Pagination";
 import PropertyCard from "../components/PropertyCard";
 import PropertyFilters from "../components/PropertyFilters";
 import SortControls from "../components/SortControls";
-
-const FILTER_NAMES = ["city", "zipcode", "minPrice", "maxPrice", "beds", "baths"];
-
-function readSearch(search) {
-  const query = new URLSearchParams(search);
-  const filters = {};
-  if (FILTER_NAMES.some((name) => query.get(name)?.trim())) {
-    FILTER_NAMES.forEach((name) => { filters[name] = query.get(name)?.trim() || ""; });
-  }
-  const page = Number(query.get("page") || 1);
-  const sorting = {};
-  ["sortBy", "sortOrder"].forEach((name) => {
-    if (query.has(name)) sorting[name] = query.get(name);
-  });
-  return { filters, sorting, page: Number.isSafeInteger(page) && page >= 1 && page <= 1000000 ? page : 1 };
-}
+import { buildListingsSearch, readListingsSearch } from "../utils/listingsSearch";
 
 export default function ListingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const routeRequest = readSearch(location.search);
+  const routeRequest = readListingsSearch(location.search);
   const [properties, setProperties] = useState([]);
   const [total, setTotal] = useState(0);
   const [currentPage, setCurrentPage] = useState(routeRequest.page);
@@ -68,7 +53,7 @@ export default function ListingsPage() {
   }, [itemsPerPage]);
 
   useEffect(() => {
-    const request = readSearch(location.search);
+    const request = readListingsSearch(location.search);
     loadProperties(location.state?.submittedFilters || request.filters, request.page, request.sorting);
 
     return () => {
@@ -84,14 +69,7 @@ export default function ListingsPage() {
     // A second action can run before the router effect. Keep its submitted
     // filters current so a quick Search → Sort does not restore older filters.
     lastRequest.current = { filters: { ...filters }, page, sorting: { ...sorting } };
-    const query = new URLSearchParams();
-    FILTER_NAMES.forEach((name) => {
-      const value = String(filters[name] ?? "").trim();
-      if (value) query.set(name, value);
-    });
-    Object.entries(sorting).forEach(([name, value]) => query.set(name, value));
-    if (page > 1) query.set("page", String(page));
-    navigate({ pathname: "/", search: query.toString() }, { state: { submittedFilters: { ...filters } } });
+    navigate({ pathname: "/", search: buildListingsSearch({ filters, page, sorting }) }, { state: { submittedFilters: { ...filters } } });
   }
 
   useEffect(() => {
