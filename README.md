@@ -1559,17 +1559,28 @@ above are separate from those toolchain notices.
 
 ### Goal
 
-Build a clear Git history and organize the frontend by responsibility.
+Build a Git history that shows how the project evolved and organize the frontend so each file has a clear responsibility.
 
 ### Completed Work
 
-- Merged three feature branches into `develop` with six Conventional Commits and added a PR template.
-- Added PropTypes to the standalone `PropertyCard` component.
-- Organized `frontend/src` into `api/`, `components/`, `pages/`, `hooks/`, and `utils/`.
-- Removed `console.log` calls and fixed lint errors.
+- Created six commits using the `type(scope): short description` format. Merged three feature branches into `develop` and published the resulting history to `main`.
+- Added `.github/pull_request_template.md` for change summaries, validation steps, and a review checklist.
+- Added PropTypes to the standalone `PropertyCard` component, covering the address, price, property stats, listing ID, and photos.
+- Moved listing requests, cancellation, and retry logic into `usePropertyListings.js`. Moved URL handling for filters, sorting, and pagination into `listingsSearch.js`.
+- Removed `console.log` calls while preserving backend request timing and benchmark output. Added a lint command and fixed test assertions flagged by ESLint.
+
+### Frontend Structure
+
+| Directory | Responsibility |
+|---|---|
+| `api/` | Send API requests and validate responses. |
+| `components/` | Render reusable UI such as property cards, filters, and pagination. |
+| `pages/` | Assemble the listings and property detail screens. |
+| `hooks/` | Manage listing requests, loading, errors, and retries. |
+| `utils/` | Handle URL query parameters and property photo parsing. |
 
 ### Validation Results
 
-- Frontend lint passed with zero errors and warnings.
+- `npm run lint` passed in the frontend with zero errors and warnings.
 - All 187 frontend tests and 25 backend tests passed.
-- The frontend production build succeeded.
+- The frontend production build compiled successfully.
