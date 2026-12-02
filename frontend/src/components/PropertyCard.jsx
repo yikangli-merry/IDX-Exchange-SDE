@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 import { Link, useLocation } from "react-router-dom";
 import PropertyImageCarousel from "./PropertyImageCarousel";
 
@@ -39,3 +40,19 @@ export default function PropertyCard({ property }) {
     </article>
   );
 }
+
+const numericField = PropTypes.oneOfType([PropTypes.number, PropTypes.string]);
+
+PropertyCard.propTypes = {
+  property: PropTypes.shape({
+    L_ListingID: numericField,
+    L_Address: PropTypes.string,
+    L_City: PropTypes.string,
+    L_State: PropTypes.string,
+    L_SystemPrice: numericField,
+    L_Keyword2: numericField,
+    LM_Dec_3: numericField,
+    LM_Int2_3: numericField,
+    L_Photos: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
+  }).isRequired,
+};
