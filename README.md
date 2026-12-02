@@ -2,6 +2,174 @@
 
 This repository contains the local setup for a real estate property listings project. The final project goal is to build a searchable, filterable, paginated property listings application using React, Node.js/Express, and MySQL, with support for property detail pages and open house schedules.
 
+## Project Overview
+
+IDX Exchange lets users search, filter, sort, and page through property listings. Each listing opens a detail page with photos, property facts, directions, and scheduled open houses.
+
+![IDX Exchange listings page with filters and sample property cards](docs/images/week11-listings.png)
+
+The screenshot uses sample listings.
+
+## Tech Stack
+
+| Layer | Versions |
+|---|---|
+| Runtime | Node.js 24.18.0 and npm 11.16.0 |
+| Frontend | React 18.3.1, React Router 6.30.6, Create React App (react-scripts 5.0.1) |
+| API and database | Express 5.2.1, mysql2 3.24.4, MySQL 8.4.11 in Docker |
+| Tests | Backend Jest 30.5.2 and Supertest 7.3.2. Frontend Jest 27.5.1 and React Testing Library 14.3.1. |
+
+## Local Setup
+
+These steps use Windows PowerShell. Install Git, Node.js 24 with npm, and Docker Desktop with Linux containers enabled. Run each command from the repository root unless the step opens a different directory.
+
+### 1. Clone the repository and get the data
+
+```powershell
+git clone https://github.com/yikangli-merry/IDX-Exchange-SDE.git
+Set-Location IDX-Exchange-SDE
+New-Item -ItemType Directory -Path source -Force | Out-Null
+```
+
+Get `rets_property.sql` and `rets_openhouse.sql` from the company and place them in `source/`.
+
+### 2. Initialize MySQL
+
+Start Docker Desktop. The first launch imports both dumps into the `rets` database and maps MySQL to host port `3307`.
+
+```powershell
+$propertySql = (Resolve-Path .\source\rets_property.sql).Path
+$openHouseSql = (Resolve-Path .\source\rets_openhouse.sql).Path
+$env:MYSQL_ROOT_PASSWORD = Read-Host "Choose a local MySQL password" -MaskInput
+
+$mysqlArgs = @(
+  'run', '--detach', '--name', 'idx-week11-mysql',
+  '-p', '127.0.0.1:3307:3306', '-e', 'MYSQL_DATABASE=rets', '-e', 'MYSQL_ROOT_PASSWORD',
+  '--mount', 'type=volume,source=idx-week11-mysql-data,target=/var/lib/mysql',
+  '--mount', "type=bind,source=$propertySql,target=/docker-entrypoint-initdb.d/01-rets_property.sql,readonly",
+  '--mount', "type=bind,source=$openHouseSql,target=/docker-entrypoint-initdb.d/02-rets_openhouse.sql,readonly",
+  'mysql:8'
+)
+docker @mysqlArgs
+Remove-Item Env:MYSQL_ROOT_PASSWORD
+docker logs --follow idx-week11-mysql
+```
+
+The first import can take several minutes. Wait for the initialization to finish and the final MySQL log entry to report connections on port `3306`. Press Ctrl+C to leave the log view, then enter the chosen password when prompted.
+
+```powershell
+docker exec -it idx-week11-mysql mysql -uroot -p rets -e "SELECT COUNT(*) FROM rets_property; SELECT COUNT(*) FROM rets_openhouse;"
+```
+
+Both counts should be greater than zero. To reuse the database on another day, run `docker start idx-week11-mysql`. The init scripts run when the data volume is first created.
+
+### 3. Start the API
+
+Open a terminal in the repository root.
+
+```powershell
+Set-Location backend
+npm.cmd ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+In the backend `.env`, set `DB_PORT=3307` and `DB_PASSWORD` to the password chosen in step 2. Keep `DB_HOST=127.0.0.1`, `DB_USER=root`, `DB_NAME=rets`, and `PORT=5000`. Then run `npm.cmd run dev`. Open `http://localhost:5000/api/health` and check for `"database": "connected"`.
+
+### 4. Start the frontend
+
+Open another terminal in the repository root.
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd start
+```
+
+Open `http://localhost:3000`. The dev server forwards `/api` requests to port `5000`. For the optional map preview, copy the frontend `.env.example` to `.env`, set `REACT_APP_GOOGLE_MAPS_API_KEY` to a restricted Maps Embed API key, and restart the frontend.
+
+## Architecture and Database
+
+- `frontend/src/pages/` assembles the listings and detail screens. `components/` contains reusable UI, `hooks/` manages listing requests, `utils/` handles URL state and photo parsing, and `api/` calls the backend.
+- `backend/src/routes/` handles HTTP requests. `services/` validates filters and listing IDs, builds parameterized queries, and uses the MySQL pool from `backend/src/db.js`.
+- `rets_property` stores listings. Key fields include `id`, `L_ListingID`, `L_Address`, `L_City`, `L_Zip`, `L_SystemPrice`, `L_Keyword2` (beds), `LM_Dec_3` (baths), `LM_Int2_3` (square feet), and `L_Photos`.
+- `rets_openhouse` stores events with `id`, `L_ListingID`, `OpenHouseDate`, `OH_StartTime`, `OH_EndTime`, and `all_data`. The app matches the same `L_ListingID` across both tables. A listing can have zero or more events.
+
+## API Reference
+
+Base URL is `http://localhost:5000`. Property and event objects are shortened in the examples.
+
+### Health
+
+```http
+GET /api/health
+```
+
+```json
+{"status":"ok","database":"connected"}
+```
+
+Returns `200` when MySQL is reachable and `500` with `{"status":"error","database":"disconnected"}` otherwise.
+
+### Search properties
+
+```http
+GET /api/properties?city=Irvine&beds=3&limit=20&offset=0&sortBy=L_SystemPrice&sortOrder=asc
+```
+
+```json
+{
+  "total": 1,
+  "limit": 20,
+  "offset": 0,
+  "results": [
+    {"id": 7, "L_ListingID": "123456", "L_Address": "123 Example Lane", "L_SystemPrice": "850000.00"}
+  ]
+}
+```
+
+Supported filters are `city`, `zipcode`, `minPrice`, `maxPrice`, `beds`, and `baths`. Bed and bath counts match exactly. `limit` defaults to 20 and accepts 1 through 100. `offset` defaults to 0 and must be a non-negative integer. Sort fields are `L_SystemPrice`, `ListingContractDate`, `LM_Int2_3`, and `L_Keyword2`. A selected field defaults to `asc` and also accepts `desc`. Without a selected field, listings use ascending `id` order. An invalid query returns `400` with an `error` message.
+
+### Property details
+
+```http
+GET /api/properties/123456
+```
+
+```json
+{"id":7,"L_ListingID":"123456","L_Address":"123 Example Lane","L_City":"Irvine","L_State":"CA","L_SystemPrice":"850000.00"}
+```
+
+Returns `200` for an existing listing, `400` for a non-numeric listing ID, or `404` for an unknown listing. The URL uses `L_ListingID`.
+
+### Open houses
+
+```http
+GET /api/properties/123456/openhouses
+```
+
+```json
+[
+  {"id":12,"L_ListingID":"123456","OpenHouseDate":"2026-12-12T00:00:00.000Z","OH_StartTime":"13:00:00","OH_EndTime":"16:00:00"}
+]
+```
+
+Returns `200` with an empty array for an existing property with no events. An invalid listing ID returns `400`. An unknown listing returns `404`.
+
+## Tests and Coverage
+
+Run `npm.cmd test` and `npm.cmd run test:coverage` from `backend/`. The backend test command runs both the service unit tests and the Jest HTTP tests with a mocked database pool.
+
+Run `npm.cmd test -- --watchAll=false --runInBand` and `npm.cmd run test:coverage` from `frontend/`. Coverage commands enforce at least 70% for both lines and statements in the property routes and the three target frontend components.
+
+## Known Issues and Future Improvements
+
+- Legacy photo data can be incomplete, so some listings show a photo placeholder.
+- Some imported open-house rows reference listings missing from the property dump. The open-house endpoint returns 404 when the parent listing is absent.
+- The Google Maps preview needs a configured key and valid coordinates.
+- Future work could add CI coverage checks and a browser test that runs against a disposable database.
+
+The sections below record work completed in each week.
+
 ## Week 1: Environment Setup & Database Import
 
 Week 1 focused on setting up the local MySQL database environment. The goal was to run MySQL 8 in Docker, import the required SQL files, and verify that the database tables were ready for backend development.
@@ -1584,3 +1752,100 @@ Build a Git history that shows how the project evolved and organize the frontend
 - `npm run lint` passed in the frontend with zero errors and warnings.
 - All 187 frontend tests and 25 backend tests passed.
 - The frontend production build compiled successfully.
+
+## Week 11: Comprehensive Testing & Documentation
+
+Week 11 adds HTTP tests for the property API, verifies the three key frontend components, and brings the project's setup and API documentation together in one guide.
+
+### Goal
+
+- Exercise the three property endpoints through Express using Jest and Supertest with a mocked MySQL pool.
+- Verify the filter form, pagination controls, and property card behavior with React Testing Library.
+- Reach at least 70% line and statement coverage on each of the four target files.
+- Give a new developer enough information to import the company data, start the app, and try every API endpoint.
+
+### Completed Work
+
+- Added 30 route tests that send HTTP requests to the existing Express app and check status codes and JSON responses. The tests use a mocked connection pool so they can run without MySQL.
+- Kept the 25 existing Node service and middleware tests in the backend `npm test` command alongside the new route suite.
+- Added a component-level test that clicks a property card address and verifies navigation to the detail route for its listing ID.
+- Reused the existing filter and pagination tests and added a per-file coverage threshold for each required component.
+- Explained why query predicates and bound values stay in the same order, why bad photo data falls back to a placeholder, and how pagination handles skipped ranges.
+- Added a listings screenshot and consolidated the project setup, architecture, database schema, API examples, and known issues near the top of this README.
+
+### Backend Route Tests
+
+| Endpoint | Scenarios verified |
+|---|---|
+| `GET /api/properties` | Default pagination, requested limit and offset, no matches, each of the six filters, combined filters and sorting, invalid or repeated parameters, and a database failure. |
+| `GET /api/properties/:id` | Existing listing, unknown listing (404), non-numeric ID (400), and a database failure (500). |
+| `GET /api/properties/:id/openhouses` | Scheduled events, an empty array for a known listing, an unknown listing (404), a non-numeric ID (400), and a database failure (500). |
+
+Search tests check that the total-count and results queries use the same filter values in the same order. The results query adds the limit and offset after those values. Validation tests confirm that invalid input returns 400 before the pool is called.
+
+### Frontend Component Tests
+
+| Component | Scenarios verified |
+|---|---|
+| `PropertyFilters` | Renders all six filter inputs, submits the entered values, clears the form, and blocks a price range with the minimum above the maximum. |
+| `Pagination` | Hides controls for zero or one page, disables Previous and Next at the boundaries, handles page clicks, and displays ellipses without repeating the first or last page. |
+| `PropertyCard` | Renders the address, price, location, beds, baths, and square footage, displays missing-photo and missing-data fallbacks, and opens the correct property detail route. |
+
+### Files Added
+
+- `backend/test/routes/properties.test.js` contains the HTTP test cases.
+- `backend/jest.routes.config.cjs` defines the backend route test scope and coverage threshold.
+- `docs/images/week11-listings.png` shows the production listings page with sample data.
+
+The backend package files gained Jest and Supertest, and the frontend package file gained its coverage command. The card test, explanatory comments in three source files, and this README were also updated.
+
+### Run the Tests
+
+Run these commands from the repository root in PowerShell after installing dependencies.
+
+```powershell
+Push-Location backend
+npm.cmd test
+npm.cmd run test:coverage
+Pop-Location
+
+Push-Location frontend
+npm.cmd test -- --watchAll=false --runInBand
+npm.cmd run test:coverage
+npm.cmd run lint
+npm.cmd run build
+Pop-Location
+```
+
+The coverage commands print a summary in the terminal and write HTML reports to `backend/coverage/lcov-report/index.html` and `frontend/coverage/lcov-report/index.html`. Each command fails if a required file falls below 70% for lines or statements.
+
+### Validation Results
+
+- Backend: 55 tests passed, including 30 HTTP route tests.
+- Frontend: 188 tests passed across 13 suites. Lint passed with zero errors and warnings, and the production build succeeded.
+
+| Target file | Line coverage | Statement coverage |
+|---|---:|---:|
+| `backend/src/routes/properties.js` | 100% | 100% |
+| `frontend/src/components/PropertyFilters.jsx` | 100% | 100% |
+| `frontend/src/components/Pagination.jsx` | 100% | 100% |
+| `frontend/src/components/PropertyCard.jsx` | 100% | 100% |
+
+A clean MySQL 8.4.11 import contained 55,212 properties and 13,433 open-house events. Live API checks verified database health, paginated search, property details, open houses for a matching listing, a 404 for an event's missing parent listing, and a 400 for an invalid listing ID.
+
+### Week 11 Demo Checklist
+
+1. Open the startup guide and show where to put the two company-provided SQL files. See [Local Setup](#local-setup).
+2. Run the backend route suite and show a successful search and an invalid request that is rejected before reaching MySQL.
+3. Show the frontend tests for submitting and clearing filters, navigating pages, and opening a property detail from a card.
+4. Open both coverage reports and point out the line and statement percentages for the four target files.
+5. Start the app, open the listings page, and use the documented requests to demonstrate all four endpoints. See [API Reference](#api-reference).
+6. Show how listings and open houses are matched by `L_ListingID`. See [Architecture and Database](#architecture-and-database).
+
+### Week 11 Checkpoint
+
+- [x] Backend and frontend test suites pass.
+- [x] Every required file meets both 70% coverage thresholds.
+- [x] Both SQL dumps import successfully, and the API responds against real data.
+- [x] The README includes a screenshot, setup instructions, API examples, and schema notes.
+- [ ] Have another developer follow the README on their own machine.

@@ -3,6 +3,8 @@ function getPageItems(currentPage, totalPages) {
     return Array.from({ length: totalPages }, (_, index) => index + 1);
   }
 
+  // Keep the first and last pages reachable. Near an edge, use the available
+  // space for five consecutive pages. In the middle, show both skipped ranges.
   if (currentPage <= 4) {
     return [1, 2, 3, 4, 5, "end-gap", totalPages];
   }

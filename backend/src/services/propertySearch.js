@@ -181,6 +181,8 @@ function parsePropertySearchQuery(query) {
 }
 
 function buildPropertyWhereClause(filters) {
+  // Add predicates and values together so placeholders bind in the same order
+  // for the total count and the page of results.
   const conditions = [];
   const values = [];
 
@@ -231,6 +233,7 @@ function buildPropertySearchSql(filters) {
   if (filters.sortBy !== undefined && !["asc", "desc"].includes(filters.sortOrder)) {
     throw new ValidationError("Invalid sort order.");
   }
+  // Break ties by ID so listings with equal sort values keep a consistent order across pages.
   const orderBy = filters.sortBy === undefined
     ? "id ASC"
     : `${filters.sortBy} ${filters.sortOrder.toUpperCase()}, id ASC`;

@@ -1,5 +1,5 @@
 import { fireEvent, render as renderUI, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PropertyCard from "./PropertyCard";
 
 function render(ui) {
@@ -27,6 +27,19 @@ test("renders real field names, formatted price, location, and all three stats",
   expect(screen.getByText("2.5")).toBeInTheDocument();
   expect(screen.getByText("1,800")).toBeInTheDocument();
   expect(screen.getByRole("img", { name: "Exterior of 123 Main Street" })).toHaveAttribute("src", "https://example.com/home.jpg");
+});
+
+test("navigates to the clicked property detail route", async () => {
+  render(
+    <Routes>
+      <Route path="/" element={<PropertyCard property={property} />} />
+      <Route path="/property/123" element={<h1>Property details</h1>} />
+    </Routes>
+  );
+
+  fireEvent.click(screen.getByRole("link", { name: "123 Main Street" }));
+
+  expect(await screen.findByRole("heading", { name: "Property details" })).toBeInTheDocument();
 });
 
 test("shows a placeholder for malformed photos", () => {
