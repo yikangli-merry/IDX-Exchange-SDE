@@ -1,4 +1,6 @@
 export function getPropertyPhotos(rawPhotos) {
+  // Older database rows store serialized JSON. An unreadable value leaves the
+  // listing usable and lets the gallery render its empty-photo state.
   let photos = rawPhotos;
   if (typeof rawPhotos === "string") {
     try {
