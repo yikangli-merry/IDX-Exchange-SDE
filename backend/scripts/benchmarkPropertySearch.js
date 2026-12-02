@@ -48,7 +48,7 @@ async function main() {
         console.error(`Measured ${name}/${kind}: ${report.cases.at(-1).medianMs} ms median`);
       }
     }
-    console.log(JSON.stringify(report, null, 2));
+    process.stdout.write(JSON.stringify(report, null, 2) + "\n");
   } finally { await connection.end(); }
 }
 main().catch(error => { console.error(`Benchmark failed: ${error.code || error.message}`); process.exitCode = 1; });
