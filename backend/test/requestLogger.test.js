@@ -13,9 +13,9 @@ test("logs request method, URL, status code, and duration", () => {
   res.statusCode = 200;
   let nextCalled = false;
   const logs = [];
-  const originalLog = console.log;
+  const originalLog = console.info;
 
-  console.log = (message) => {
+  console.info = (message) => {
     logs.push(message);
   };
 
@@ -26,7 +26,7 @@ test("logs request method, URL, status code, and duration", () => {
 
     res.emit("finish");
   } finally {
-    console.log = originalLog;
+    console.info = originalLog;
   }
 
   assert.equal(nextCalled, true);

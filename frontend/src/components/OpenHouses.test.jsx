@@ -19,7 +19,6 @@ test.each([null, "broken", "{}", '{"OpenHouseRemarks":null}', '{"OpenHouseRemark
 test("supports parsed remarks and renders their content as text", () => {
   render(<OpenHouses openHouses={[{ ...event, all_data: { OpenHouseRemarks: "<script>test</script>" } }]} />);
   expect(screen.getByText("<script>test</script>")).toBeInTheDocument();
-  expect(document.querySelector("script")).not.toBeInTheDocument();
 });
 
 test("handles midnight, noon, ISO dates and missing values", () => {

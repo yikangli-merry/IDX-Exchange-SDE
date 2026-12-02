@@ -24,12 +24,9 @@ test.each([
 ])("renders page %s of %s with the correct numbers and ellipses", (currentPage, totalPages, numbers, ellipses) => {
   render(<Pagination currentPage={currentPage} totalPages={totalPages} onPageChange={jest.fn()} />);
   expect(pageNumbers()).toEqual(numbers);
-  const gaps = screen.queryAllByText("…");
-  expect(gaps).toHaveLength(ellipses);
-  gaps.forEach((gap) => {
-    expect(gap.tagName).toBe("SPAN");
-    expect(gap.closest("button")).toBeNull();
-  });
+  const pagination = within(screen.getByRole("navigation", { name: "Property pagination" }));
+  expect(pagination.queryAllByText("…")).toHaveLength(ellipses);
+  expect(pagination.queryByRole("button", { name: "…" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: `Page ${currentPage}`, current: "page" })).toBeInTheDocument();
 });
 

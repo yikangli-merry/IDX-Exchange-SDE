@@ -1,4 +1,4 @@
-import { act, fireEvent, render as renderUI, screen, waitFor } from "@testing-library/react";
+import { act, createEvent, fireEvent, render as renderUI, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { StrictMode } from "react";
 import { fetchProperties } from "../api/client";
@@ -109,9 +109,13 @@ test("a sort change before the navigation effect keeps the just-submitted filter
   render(<ListingsPage />);
   await screen.findByRole("heading", { name: "Home 1", exact: true });
   fireEvent.change(screen.getByLabelText("City"), { target: { value: "Irvine" } });
+  const search = screen.getByRole("button", { name: "Search", exact: true });
+  const sort = screen.getByLabelText("Sort by");
+  const sortChange = createEvent.change(sort, { target: { value: "L_SystemPrice:asc" } });
+  // Batch both events so sorting can run before the navigation effect.
   act(() => {
-    fireEvent.click(screen.getByRole("button", { name: "Search", exact: true }));
-    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "L_SystemPrice:asc" } });
+    search.click();
+    sort.dispatchEvent(sortChange);
   });
   await screen.findByRole("heading", { name: "Home 1", exact: true });
   expect(fetchProperties.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ city: "Irvine", sortBy: "L_SystemPrice", sortOrder: "asc", offset: 0 }));
@@ -243,16 +247,15 @@ test.each([
     });
   }
 
-  if (timing === "before") {
-    await settleOldRequests();
-    expect(screen.getByText("Loading properties...")).toBeInTheDocument();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Outdated home" })).not.toBeInTheDocument();
-  }
-  await act(async () => latestSearch.resolve({ total: 7, results: [{ id: 3, L_Address: "Latest Pasadena home" }] }));
-  if (timing === "after") {
-    await settleOldRequests();
-  }
+  const finishLatestSearch = () => act(async () => {
+    latestSearch.resolve({ total: 7, results: [{ id: 3, L_Address: "Latest Pasadena home" }] });
+  });
+  if (timing === "after") await finishLatestSearch();
+  await settleOldRequests();
+  expect(screen.queryAllByText("Loading properties...")).toHaveLength(timing === "before" ? 1 : 0);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Outdated home" })).not.toBeInTheDocument();
+  if (timing === "before") await finishLatestSearch();
   expect(screen.getByRole("heading", { name: "Latest Pasadena home" })).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("Showing 1–1 of 7 properties");
   expect(screen.queryByRole("heading", { name: "Outdated home" })).not.toBeInTheDocument();
@@ -432,15 +435,12 @@ test.each([["success", "before"], ["error", "before"], ["success", "after"], ["e
       });
     }
 
-    if (timing === "before") {
-      await settleOldPage();
-      expect(screen.getByText("Loading properties...")).toBeInTheDocument();
-      expect(screen.queryByRole("navigation", { name: "Property pagination" })).not.toBeInTheDocument();
-    }
-    await act(async () => newSearch.resolve(pagePayload(1, 3)));
-    if (timing === "after") {
-      await settleOldPage();
-    }
+    const finishNewSearch = () => act(async () => newSearch.resolve(pagePayload(1, 3)));
+    if (timing === "after") await finishNewSearch();
+    await settleOldPage();
+    expect(screen.queryAllByText("Loading properties...")).toHaveLength(timing === "before" ? 1 : 0);
+    expect(screen.queryByRole("navigation", { name: "Property pagination" })).not.toBeInTheDocument();
+    if (timing === "before") await finishNewSearch();
     expect(screen.getByRole("status")).toHaveTextContent("Showing 1–3 of 3 properties");
     expect(screen.queryByRole("heading", { name: "Home 21", exact: true })).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
