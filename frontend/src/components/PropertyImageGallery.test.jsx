@@ -58,8 +58,9 @@ test("Tab and Shift+Tab keep focus inside the lightbox", () => {
   render(<PropertyImageGallery photos={photos} address={address} />);
   const { dialog } = openGallery();
   fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
-  expect(screen.getByRole("button", { name: "Next photo" })).toHaveFocus();
-  fireEvent.keyDown(document.activeElement, { key: "Tab" });
+  const nextPhoto = within(dialog).getByRole("button", { name: "Next photo" });
+  expect(nextPhoto).toHaveFocus();
+  fireEvent.keyDown(nextPhoto, { key: "Tab" });
   expect(screen.getByRole("button", { name: "Close photo viewer" })).toHaveFocus();
 });
 

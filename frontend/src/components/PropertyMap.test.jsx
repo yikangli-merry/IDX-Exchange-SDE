@@ -21,8 +21,8 @@ test("embeds the exact coordinates and supplies a directions link in a new tab",
 });
 
 test.each([[null, -118], [34, undefined], ["", -118], [" ", -118], ["bad", -118], [91, 0], [0, -181], [Infinity, 0]])("does not render a map or directions for invalid coordinates %p, %p", (latitude, longitude) => {
-  const { container } = render(<PropertyMap latitude={latitude} longitude={longitude} />);
-  expect(container.querySelector("iframe")).not.toBeInTheDocument();
+  render(<PropertyMap latitude={latitude} longitude={longitude} />);
+  expect(screen.queryByTitle(/^Map of /)).not.toBeInTheDocument();
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
   expect(screen.getByText("Location unavailable for this property.")).toBeInTheDocument();
 });
@@ -34,8 +34,8 @@ test("zero coordinates remain valid", () => {
 
 test("a missing key hides the iframe while directions still work", () => {
   delete process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
-  const { container } = render(<PropertyMap latitude={34} longitude={-118} />);
-  expect(container.querySelector("iframe")).not.toBeInTheDocument();
+  render(<PropertyMap latitude={34} longitude={-118} />);
+  expect(screen.queryByTitle(/^Map of /)).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Get Directions/ })).toBeInTheDocument();
   expect(screen.getByText(/Map preview is unavailable/)).toBeInTheDocument();
 });
