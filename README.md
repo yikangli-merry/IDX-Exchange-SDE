@@ -1554,3 +1554,22 @@ above are separate from those toolchain notices.
 - [x] Error Boundary is implemented and tested.
 - [x] Development browser checks show no console warnings or errors.
 - [x] Updated automated tests and production build pass.
+
+## Week 10: Git Workflow & Code Organization
+
+### Goal
+
+Build a clear Git history and organize the frontend by responsibility.
+
+### Completed Work
+
+- Merged three feature branches into `develop` with six Conventional Commits and added a PR template.
+- Added PropTypes to the standalone `PropertyCard` component.
+- Organized `frontend/src` into `api/`, `components/`, `pages/`, `hooks/`, and `utils/`.
+- Removed `console.log` calls and fixed lint errors.
+
+### Validation Results
+
+- Frontend lint passed with zero errors and warnings.
+- All 187 frontend tests and 25 backend tests passed.
+- The frontend production build succeeded.
